@@ -41,6 +41,13 @@ jobs:
         run: |
           echo "commit=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          # A v* tag names the release: v0.1 becomes 0.1.0, v1.2.3 stays 1.2.3.
+          version=0.0.0-dev
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            [[ "$version" =~ ^[0-9]+\.[0-9]+$ ]] && version="$version.0"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       # Emulation for the arm64 run stage; the Go compile itself is native.
       - uses: docker/setup-qemu-action@v4
@@ -57,7 +64,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # Produces a lower-case image name (GHCR requires it) and the tags:
-      # latest and the short SHA on main, the version on a v* tag.
+      # latest and the short SHA on main, the release version on a v* tag.
       - id: meta
         uses: docker/metadata-action@v6
         with:
@@ -65,7 +72,7 @@ jobs:
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha,format=short,prefix=
-            type=semver,pattern={{version}}
+            type=raw,value=${{ steps.stamp.outputs.version }},enable=${{ startsWith(github.ref, 'refs/tags/v') }}
 
       - uses: docker/build-push-action@v7
         with:
@@ -77,3 +84,4 @@ jobs:
           build-args: |
             COMMIT=${{ steps.stamp.outputs.commit }}
             BUILT_AT=${{ steps.stamp.outputs.built_at }}
+            VERSION=${{ steps.stamp.outputs.version }}

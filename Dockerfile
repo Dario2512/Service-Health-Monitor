@@ -23,6 +23,9 @@ COPY . .
 # COMMIT and BUILT_AT are supplied by the CI workflow; see .github/workflows/ci.yml.
 ARG COMMIT=dev
 ARG BUILT_AT=unknown
+# Set by CI from a v* tag (v0.1 -> 0.1.0); other builds keep the default in
+# internal/version.
+ARG VERSION=0.0.0-dev
 # Set by buildx for each platform being built (linux/amd64, linux/arm64).
 ARG TARGETOS
 ARG TARGETARCH
@@ -32,6 +35,7 @@ ARG TARGETARCH
 # -X sets a string variable at link time: this is how the build stamps itself.
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build \
       -ldflags="-s -w \
+        -X atad-project/internal/version.Version=${VERSION} \
         -X atad-project/internal/version.Commit=${COMMIT} \
         -X atad-project/internal/version.BuiltAt=${BUILT_AT}" \
       -o /app ./cmd/app
