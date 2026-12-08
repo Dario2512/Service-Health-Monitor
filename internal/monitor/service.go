@@ -69,6 +69,22 @@ func (s *Service) AddTarget(t Target) (Target, error) {
 	return t, nil
 }
 
+// RemoveTarget stops checking a target and forgets it. A check of it already
+// in flight finds the target gone when it tries to record, and is dropped.
+func (s *Service) RemoveTarget(id int) error {
+	if err := s.store.RemoveTarget(id); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if stop, ok := s.running[id]; ok {
+		stop()
+		delete(s.running, id)
+	}
+	delete(s.locks, id)
+	return nil
+}
+
 // Reset stops all checking and discards everything.
 func (s *Service) Reset() {
 	s.mu.Lock()

@@ -120,6 +120,33 @@ func (s *Store) Targets() []Target {
 	return out
 }
 
+// RemoveTarget forgets a target and its check history. Its incidents stay,
+// because they are the record of outages that happened. An incident still
+// open is closed at the moment of deletion, and its summary says monitoring
+// stopped, so it does not read as a recovery. Identifiers are not reused.
+func (s *Store) RemoveTarget(id int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, ok := s.targets[id]
+	if !ok {
+		return notFound(id)
+	}
+	if inc := e.incident; inc != nil {
+		now := s.now().UTC()
+		inc.EndedAt = &now
+		inc.Summary += "; monitoring stopped: target deleted"
+	}
+	delete(s.targets, id)
+	for i, o := range s.order {
+		if o == id {
+			s.order = append(s.order[:i], s.order[i+1:]...)
+			break
+		}
+	}
+	s.changes++
+	return nil
+}
+
 // Statuses returns every target with its current belief, and uptime over the
 // window ending now.
 func (s *Store) Statuses(window time.Duration) []TargetStatus {

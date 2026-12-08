@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -221,5 +222,36 @@ func TestValidate(t *testing.T) {
 	var ve *ValidationError
 	if err := Validate(&slow); !errors.As(err, &ve) || !ve.Unprocessable {
 		t.Errorf("timeout > interval: err = %v, want 422", err)
+	}
+}
+
+// Deleting a target keeps its incidents as history, closes an open one
+// without calling it a recovery, and never reuses the identifier.
+func TestRemoveTargetKeepsIncidentsAndClosesOpenOne(t *testing.T) {
+	s, c, tg := newTestStore(t)
+	for i := 0; i < Threshold; i++ {
+		record(t, s, c, tg.ID, Down)
+	}
+	deletedAt := c.tick(time.Minute)
+	if err := s.RemoveTarget(tg.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Target(tg.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("deleted target still found: %v", err)
+	}
+	if n := len(s.Statuses(time.Hour)); n != 0 {
+		t.Fatalf("statuses after delete = %d, want 0", n)
+	}
+	incs := s.Incidents()
+	if len(incs) != 1 || incs[0].EndedAt == nil || !incs[0].EndedAt.Equal(deletedAt) ||
+		!strings.Contains(incs[0].Summary, "monitoring stopped") {
+		t.Fatalf("incident after delete = %+v", incs)
+	}
+	if err := s.RemoveTarget(tg.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("second delete err = %v, want not found", err)
+	}
+	next, _ := s.AddTarget(Target{Name: "api", Type: TypeTCP, Address: "a:1", IntervalSeconds: 1, TimeoutSeconds: 1})
+	if next.ID != tg.ID+1 {
+		t.Fatalf("id after delete = %d, want %d (no reuse)", next.ID, tg.ID+1)
 	}
 }

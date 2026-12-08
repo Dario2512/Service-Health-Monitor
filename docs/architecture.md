@@ -71,7 +71,7 @@ it keeps the binary static with no cgo.
 
 ## What is not built yet
 
-- Editing or deleting a target (only `/reset` removes targets).
+- Editing a target (it can be deleted and added again).
 - Retries with back-off for a failing webhook: a failed delivery is recorded
   in `/alerts` but not retried.
 - A slow-but-answering threshold separate from the timeout: today a response

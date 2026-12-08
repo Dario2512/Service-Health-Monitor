@@ -154,6 +154,8 @@ func TestErrors(t *testing.T) {
 		{"POST", "/targets/99/check", ``, 404, "not_found"},
 		{"POST", "/targets/zero/check", ``, 400, "validation"},
 		{"GET", "/targets/99", ``, 404, "not_found"},
+		{"DELETE", "/targets/99", ``, 404, "not_found"},
+		{"DELETE", "/targets/abc", ``, 400, "validation"},
 	}
 	for _, tc := range cases {
 		var e map[string]string
@@ -184,5 +186,32 @@ func TestStatusPageIsPlainLanguage(t *testing.T) {
 	}
 	if strings.Contains(page, "127.0.0.1") {
 		t.Error("status page exposes the target address")
+	}
+}
+
+func TestDeleteTarget(t *testing.T) {
+	srv, _, _ := newServer(t)
+	do(t, "POST", srv.URL+"/targets", ghost, 201, nil)
+	req, _ := http.NewRequest("DELETE", srv.URL+"/targets/1", nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("delete status = %d, want 204", resp.StatusCode)
+	}
+	var targets []any
+	do(t, "GET", srv.URL+"/targets", "", 200, &targets)
+	if len(targets) != 0 {
+		t.Fatalf("targets after delete = %v", targets)
+	}
+	do(t, "GET", srv.URL+"/targets/1", "", 404, nil)
+	do(t, "POST", srv.URL+"/targets/1/check", "", 404, nil)
+
+	var created map[string]any
+	do(t, "POST", srv.URL+"/targets", ghost, 201, &created)
+	if created["id"] != float64(2) {
+		t.Fatalf("id after delete = %v, want 2", created["id"])
 	}
 }

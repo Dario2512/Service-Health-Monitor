@@ -31,7 +31,7 @@ is always reported with the figure. A period with no checks has no
 percentage (`null`), not 100%. With `DATA_FILE` set (the default in the
 container) history, state and incidents survive a restart.
 
-Not built: authentication, editing or deleting targets, checks other than
+Not built: authentication, editing a target, checks other than
 HTTP GET and TCP connect.
 
 ## How to run it
@@ -67,6 +67,7 @@ go test ./...
 | `/targets` | POST | `{"name","type":"http"\|"tcp","address","interval_seconds","timeout_seconds"}`, optional `cert_warn_days`. 201 |
 | `/targets` | GET | targets with state, last observation, last response time, uptime over the last 24 h |
 | `/targets/{id}` | GET | one target |
+| `/targets/{id}` | DELETE | 204, stops checking it and forgets its history; its incidents are kept, an open one closed as "monitoring stopped" |
 | `/targets/{id}/check` | POST | one check now: `{"observed","response_ms","state",...}` |
 | `/targets/{id}/uptime` | GET | `?from=&to=` (RFC 3339 or Unix seconds, default last 24 h) → `{"period","checks","up","uptime_percent"}` |
 | `/incidents` | GET | newest first: `started_at`, `detected_at`, `ended_at`, summary and observations |

@@ -105,3 +105,20 @@ func TestCheckFromBeforeResetIsDiscarded(t *testing.T) {
 		t.Fatal("stale observation reached the new target")
 	}
 }
+
+func TestRemoveTargetStopsItsChecks(t *testing.T) {
+	fc := &fakeChecker{observed: Up}
+	svc := NewService(NewStore(nil), fc, nil)
+	defer svc.Stop()
+	gone, _ := svc.AddTarget(Target{Name: "gone", Type: TypeTCP, Address: "a:1", IntervalSeconds: 1, TimeoutSeconds: 1})
+	if err := svc.RemoveTarget(gone.ID); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(1300 * time.Millisecond)
+	if n := fc.count(); n != 0 {
+		t.Fatalf("deleted target was checked %d times", n)
+	}
+	if _, _, err := svc.CheckNow(context.Background(), gone.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("check of deleted target err = %v, want not found", err)
+	}
+}

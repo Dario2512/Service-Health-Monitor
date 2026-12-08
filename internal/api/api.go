@@ -34,6 +34,7 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /targets", a.createTarget)
 	mux.HandleFunc("GET /targets", a.listTargets)
 	mux.HandleFunc("GET /targets/{id}", a.getTarget)
+	mux.HandleFunc("DELETE /targets/{id}", a.deleteTarget)
 	mux.HandleFunc("POST /targets/{id}/check", a.checkTarget)
 	mux.HandleFunc("GET /targets/{id}/uptime", a.uptime)
 	mux.HandleFunc("GET /incidents", a.incidents)
@@ -104,6 +105,18 @@ func (a *API) getTarget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	WriteJSON(w, http.StatusOK, targetView(st))
+}
+
+func (a *API) deleteTarget(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if err := a.Service.RemoveTarget(id); err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *API) checkTarget(w http.ResponseWriter, r *http.Request) {
